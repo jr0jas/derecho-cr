@@ -1,0 +1,21 @@
+'use strict';
+const {universities,exams,reflections}=window.DERECHO_DATA;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=([n,a])=>100*a/n;
+const fmt=n=>n.toLocaleString('es-CR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const link=(url,label)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+const bar=(name,result,stack=false,second=false)=>{const [n,a]=result,v=pct(result);return `<div class="barrow"><div class="barlabel"><span>${esc(name)}</span><span>${fmt(v)}%</span></div><div class="track" aria-hidden="true"><div class="fill ${second?'second':''}" style="width:${v}%"></div>${stack?`<div class="fail" style="width:${100-v}%"></div>`:''}</div><small>${a} aprobaron · ${n-a} reprobaron · ${n} postulaciones</small></div>`};
+const options=universities.map(u=>`<option value="${u.id}">${esc(u.short)}</option>`).join('');
+$('a').innerHTML=$('b').innerHTML=options;
+const params=new URLSearchParams(location.search),valid=id=>universities.some(u=>u.id===id);
+$('a').value=valid(params.get('a'))?params.get('a'):'libre';$('b').value=valid(params.get('b'))?params.get('b'):'castro';
+function render(){const selected=[$('a').value,$('b').value].map(id=>universities.find(u=>u.id===id));
+$('profiles').innerHTML=selected.map(u=>`<article class="panel"><h3>${esc(u.name)}</h3><h4>Sede y ubicación</h4><p>${esc(u.location)}</p><h4>Duración publicada</h4><p>${esc(u.duration)}</p><h4>Acreditación</h4><p>${esc(u.accreditation)}</p><h4>Información disponible</h4><p>${esc(u.facts)}</p><div class="note"><h4>Orientación académica</h4><p>${esc(u.reflection)}</p></div><h4>Fuentes de la ficha</h4><ul>${u.links.map(([l,url])=>`<li>${link(url,l)}</li>`).join('')}</ul></article>`).join('');
+$('duration').innerHTML=`<div class="chartcard"><h3>Duración lectiva publicada</h3>${selected.map(u=>u.months?`<div class="barrow"><div class="barlabel"><span>${esc(u.short)}</span><span>${u.months} meses</span></div><div class="track" aria-hidden="true"><div class="fill" style="width:${u.months/72*100}%"></div></div><small>${esc(u.duration)}</small></div>`:`<p><strong>${esc(u.short)}:</strong> duración no verificada.</p>`).join('')}<p class="small">Conversión teórica de cuatrimestres a 4 meses y semestres a 6 meses. No es tiempo medio real hasta graduarse.</p></div>`;
+const last=exams.at(-1);$('latest').innerHTML=selected.map(u=>bar(u.short,last.results[u.id],true)).join('')+`<p class="small">Verde: aprobaciones · beige: reprobaciones. ${link(last.url,'Informe oficial 2026')}</p>`;
+$('history').innerHTML=exams.map((e,i)=>`<div class="historygroup"><h4>${esc(e.label)} ${i===5?'· cambio de condiciones':i===8?'· corte previo a recursos':''}</h4>${selected.map((u,j)=>bar(u.short,e.results[u.id],false,j===1)).join('')}<small>${link(e.url,'Fuente original')}</small></div>`).join('');
+$('accum').innerHTML=universities.map(u=>({u,r:exams.filter(e=>e.group==='base').reduce(([n,a],e)=>[n+e.results[u.id][0],a+e.results[u.id][1]],[0,0])})).sort((x,y)=>pct(y.r)-pct(x.r)).map(({u,r})=>bar(u.short,r,true)).join('');
+}
+$('a').addEventListener('change',render);$('b').addEventListener('change',render);$('print').addEventListener('click',()=>window.print());$('share').addEventListener('click',async()=>{if(location.protocol==='file:'){$('status').textContent='Para compartir un enlace, publicá primero en GitHub Pages. También podés enviar el PDF.';return;}const url=new URL(location.href);url.searchParams.set('a',$('a').value);url.searchParams.set('b',$('b').value);url.hash='comparar';try{if(navigator.share){await navigator.share({title:'Derecho CR',url:url.href});}else{await navigator.clipboard.writeText(url.href);$('status').textContent='Enlace copiado.'}}catch(e){$('status').textContent='Enlace: '+url.href;}});
+$('reflections').innerHTML=reflections.map(([h,p])=>`<article class="panel"><h3>${esc(h)}</h3><p>${esc(p)}</p></article>`).join('');render();
